@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrdinalsBot API Test</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 600px; margin: auto; }
+        input, button { width: 100%; padding: 10px; margin-bottom: 10px; box-sizing: border-box; }
+        pre { background-color: #f4f4f4; padding: 15px; border-radius: 5px; white-space: pre-wrap; word-wrap: break-word; }
+        #status { font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>PROJECT - SIRUS </h1>
+
+    <div>
+        <label for="imageFile">1. Select an image file:</label>
+        <input type="file" id="imageFile" accept="image/*">
+    </div>
+
+    <div>
+        <label for="Please input recieving address">2. Enter your Testnet Receive Address:</label>
+        <input type="text" id="receiveAddress" placeholder="tb1q...">
+    </div>
+    
+    <button id="submitBtn">3. Create Order</button>
+
+    <hr>
+
+    <h2>API Response</h2>
+    <p id="status">Waiting for submission...</p>
+    <pre id="responseOutput">{}</pre>
+
+    <script>
+        // --- Configuration ---
+        const BASE_URL = 'https://testnet-api.ordinalsbot.com';
+        const ENDPOINT = '/order'; // This is the specific endpoint for creating an order
+
+        // --- Get HTML Elements ---
+        const fileInput = document.getElementById('imageFile');
+        const addressInput = document.getElementById('receiveAddress');
+        const submitBtn = document.getElementById('submitBtn');
+        const statusEl = document.getElementById('status');
+        const outputEl = document.getElementById('responseOutput');
+
+        // --- Add Event Listener to Button ---
+        submitBtn.addEventListener('click', handleCreateOrder);
+
+        async function handleCreateOrder() {
+            //  Get user inputs
+            const file = fileInput.files[0];
+            const receiveAddress = addressInput.value;
+
+            // Input Validation
+            if (!file) {
+                alert('Please select an image file first!');
+                return;
+            }
+            if (!receiveAddress) {
+                alert('Please enter a receive address!');
+                return;
+            }
+
+            statusEl.textContent = 'Reading file and preparing data...';
+
+            //   Read the file as a Data URL
+            const reader = new FileReader();
+
+            // This 'onload' function runs ONLY after the file has been successfully read
+            reader.onload = async (event) => {
+                const dataUrl = event.target.result;
+
+                // The API expects the base64 data WITHOUT the "data:image/png;base64," prefix
+                const base64Data = dataUrl.split(',')[1];
+
+                //  Construct the API request body
+                const orderData = {
+                    files: [{
+                        name: file.name,
+                        size: file.size,
+                        type: file.type,
+                        dataURL: dataUrl // Some APIs want the full dataURL
+                         
+                                    
+                    }],
+                    receiveAddress: receiveAddress,
+                    fee: 10 // Fee rate in sats/vB.
+                };
+
+                //   Make the API call using fetch
+                try {
+                    statusEl.textContent = 'Inscripting the message, sending file to ordinalsbot';
+                    
+                
+                    const fullApiUrl = BASE_URL + ENDPOINT;
+
+                    const response = await fetch(fullApiUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        
+                        },
+                        body: JSON.stringify(orderData)
+                    });
+
+                    const result = await response.json();
+
+                    // Displaying the result
+                    statusEl.textContent = `Response received (Status: ${response.status})`;
+                    outputEl.textContent = JSON.stringify(result, null, 2);
+
+                    if (!response.ok) {
+                        console.error('API Error:', result);
+                    } else {
+                        console.log('API Success:', result);
+                    }
+
+                } catch (error) {
+                    statusEl.textContent = 'An error occurred.';
+                    outputEl.textContent = error.message;
+                    console.error('Fetch Error:', error);
+                }
+            };
+            
+            // This starts the file reading process. The 'onload' function above will be called when it's done.
+
+            reader.readAsDataURL(file);
+        }
+    </script>
+</body>
+</html>
